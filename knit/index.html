@@ -37,6 +37,8 @@
   dt{font-size:.9rem;color:var(--muted)}
   dd{margin:0;font-size:clamp(1.1rem,3vw,1.75rem);font-weight:750;overflow-wrap:anywhere}
   aside p+p{margin-top:.55rem}
+  #size-result{margin-bottom:1rem}
+  #size-result dl{margin-bottom:0}
   @media(max-width:47rem){.layout{grid-template-columns:1fr}}
   @media(max-width:24rem){.fields,.totals{grid-template-columns:1fr}}
 </style>
@@ -49,6 +51,14 @@
   </header>
   <div class="layout">
     <form id="calculator">
+      <section aria-labelledby="finished-size">
+        <h2 id="finished-size">仕上がりサイズ（任意）</h2>
+        <div class="fields">
+          <label>幅（cm）<input id="finished-width" type="number" min="0.01" step="any" placeholder="例：20"></label>
+          <label>長さ（cm）<input id="finished-length" type="number" min="0.01" step="any" placeholder="例：150"></label>
+          <p class="note full">本体の寸法を入れると、ゲージから目数と段数の目安を計算します。</p>
+        </div>
+      </section>
       <section aria-labelledby="pattern">
         <h2 id="pattern">編み図の指定糸</h2>
         <div class="fields">
@@ -109,6 +119,13 @@
             <div><dt>換算する糸の全長</dt><dd id="meters"></dd></div>
             <div><dt>同じ糸長の指定糸</dt><dd id="original-grams"></dd></div>
           </dl>
+          <section id="size-result" aria-labelledby="size-result-title" hidden>
+            <h2 id="size-result-title">仕上がりサイズに必要な目数・段数</h2>
+            <dl class="totals">
+              <div id="stitch-estimate" hidden><dt id="stitch-basis"></dt><dd id="stitch-count"></dd></div>
+              <div id="row-estimate" hidden><dt id="row-basis"></dt><dd id="row-count"></dd></div>
+            </dl>
+          </section>
           <p id="gauge-note"></p>
           <p class="note">糸の全長をそろえる換算です。マフラーの仕上がり寸法や実際の糸の使用量は、編み方やゲージによって変わります。</p>
         </div>
@@ -141,7 +158,17 @@
       .map(([id, originalId, dimension, count]) => ({
         dimension, count, percent: number(originalId) / number(id) * 100
       }));
+    const sizeEstimates = [
+      ['finished-width', 'gauge', 'original-gauge', 'stitch', '作り目', '目'],
+      ['finished-length', 'row-gauge', 'original-row-gauge', 'row', '編む段数', '段']
+    ].map(([sizeId, gaugeId, originalId, key, label, unit]) => {
+      const entered = field(sizeId).value !== '';
+      const hasSwatch = field(gaugeId).value !== '';
+      const gauge = number(hasSwatch ? gaugeId : originalId);
+      return { entered, key, label, unit, hasSwatch, count: number(sizeId) / 10 * gauge };
+    });
     const valid = form.checkValidity() &&
+      sizeEstimates.every(({ entered, count }) => !entered || (Number.isFinite(count) && count > 0)) &&
       [meters, balls, grams, originalGrams].every(value => Number.isFinite(value) && value > 0) &&
       gaugeComparisons.every(({ percent }) => Number.isFinite(percent) && percent > 0);
     field('result').hidden = !valid;
@@ -152,6 +179,13 @@
     show('balls', Math.ceil(balls), '玉');
     show('meters', meters, 'm');
     show('original-grams', originalGrams, 'g');
+    field('size-result').hidden = !sizeEstimates.some(({ entered }) => entered);
+    for (const { entered, key, label, unit, hasSwatch, count } of sizeEstimates) {
+      field(key + '-estimate').hidden = !entered;
+      if (!entered) continue;
+      field(key + '-basis').textContent = label + (hasSwatch ? '（試し編みのゲージ）' : '（指定ゲージ）');
+      show(key + '-count', Math.max(1, Math.round(count)), unit);
+    }
     field('gauge-note').textContent = gaugeComparisons.length
       ? gaugeComparisons.map(({ dimension, count, percent }) =>
           '同じ' + count + 'で編むと、' + dimension + 'は編み図の約' + format.format(percent) + '％になります。'
