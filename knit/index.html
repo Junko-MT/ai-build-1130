@@ -18,6 +18,8 @@
   section,aside{padding:clamp(1rem,3vw,1.5rem);background:white;border:1px solid var(--line);border-radius:1.25rem}
   h2{font-size:1.2rem;margin-bottom:.8rem}
   .fields,.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+  fieldset{min-width:0;margin:0;padding:0;border:0}
+  legend{margin-bottom:.35rem;font-size:.92rem;font-weight:650}
   .full{grid-column:1/-1}
   label{display:grid;gap:.25rem;font-size:.92rem;font-weight:650}
   input,select,button{font:inherit;color:inherit}
@@ -53,7 +55,13 @@
           <label>1玉の重さ（g）<input id="original-weight" type="number" min="0.01" step="any" value="50" required></label>
           <label>1玉の糸長（m）<input id="original-length" type="number" min="0.01" step="any" value="100" required></label>
           <label>必要な糸の全長（m）<input id="required-length" type="number" min="0.01" step="any" value="300" required></label>
-          <label>指定ゲージ（10 cmあたりの目数）<input id="original-gauge" type="number" min="0.01" step="any" value="18" required></label>
+          <fieldset class="full">
+            <legend>指定ゲージ（10 cmあたり）</legend>
+            <div class="fields">
+              <label>目数<input id="original-gauge" type="number" min="0.01" step="any" value="17" required></label>
+              <label>段数<input id="original-row-gauge" type="number" min="0.01" step="any" value="26" required></label>
+            </div>
+          </fieldset>
         </div>
       </section>
       <section aria-labelledby="replacement">
@@ -72,7 +80,13 @@
           <p class="note full" id="preset-note">太さを選ぶと1玉50 gの参考値が入ります。ラベルがあれば実際の重さと糸長に書き替えてください。</p>
           <label>1玉の重さ（g）<input id="weight" type="number" min="0.01" step="any" value="50" required></label>
           <label>1玉の糸長（m）<input id="length" type="number" min="0.01" step="any" value="100" required></label>
-          <label class="full">試し編みのゲージ（10 cmあたりの目数・任意）<input id="gauge" type="number" min="0.01" step="any" placeholder="例：18"></label>
+          <fieldset class="full">
+            <legend>試し編みのゲージ（10 cmあたり・任意）</legend>
+            <div class="fields">
+              <label>目数<input id="gauge" type="number" min="0.01" step="any" placeholder="例：17"></label>
+              <label>段数<input id="row-gauge" type="number" min="0.01" step="any" placeholder="例：26"></label>
+            </div>
+          </fieldset>
           <div class="full">
             <label for="reserve">予備の糸 <span id="reserve-value">0%</span></label>
             <input id="reserve" type="range" min="0" max="30" value="0">
@@ -120,12 +134,16 @@
     const balls = meters / number('length');
     const grams = balls * number('weight');
     const originalGrams = meters / number('original-length') * number('original-weight');
-    const gauge = number('gauge');
-    const originalGauge = number('original-gauge');
-    const widthPercent = originalGauge / gauge * 100;
+    const gaugeComparisons = [
+      ['gauge', 'original-gauge', '幅', '目数'],
+      ['row-gauge', 'original-row-gauge', '長さ', '段数']
+    ].filter(([id]) => field(id).value !== '')
+      .map(([id, originalId, dimension, count]) => ({
+        dimension, count, percent: number(originalId) / number(id) * 100
+      }));
     const valid = form.checkValidity() &&
       [meters, balls, grams, originalGrams].every(value => Number.isFinite(value) && value > 0) &&
-      (field('gauge').value === '' || Number.isFinite(widthPercent));
+      gaugeComparisons.every(({ percent }) => Number.isFinite(percent) && percent > 0);
     field('result').hidden = !valid;
     field('error').hidden = valid;
     if (!valid) return;
@@ -134,15 +152,18 @@
     show('balls', Math.ceil(balls), '玉');
     show('meters', meters, 'm');
     show('original-grams', originalGrams, 'g');
-    field('gauge-note').textContent = Number.isNaN(gauge)
-      ? '試し編みの目数を入れると、同じ目数で編んだときの幅を比較できます。'
-      : '同じ目数で編むと、幅は編み図の約' + format.format(widthPercent) + '％になります。';
+    field('gauge-note').textContent = gaugeComparisons.length
+      ? gaugeComparisons.map(({ dimension, count, percent }) =>
+          '同じ' + count + 'で編むと、' + dimension + 'は編み図の約' + format.format(percent) + '％になります。'
+        ).join('')
+      : '試し編みの目数と段数を入れると、編み図に対する幅と長さを比較できます。';
   }
 
   yarn.addEventListener('change', () => {
     field('weight').value = 50;
     field('length').value = yarn.value;
     field('gauge').value = '';
+    field('row-gauge').value = '';
     calculate();
   });
   form.addEventListener('input', calculate);
