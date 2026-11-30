@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宴会の仕込み帳</title>
+<style>
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #223a32;
+  background: #f1f5ef;
+  font-variant-numeric: tabular-nums;
+  --green: #265b46;
+  --line: #d3ded4;
+  --muted: #4b6257;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #173f33; color: #fff; border-bottom: 4px solid #a5ca89; }
+.hero, main { max-width: 70rem; margin: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+.hero { padding-block: clamp(2rem, 6vw, 4rem); }
+.hero p { margin-bottom: 0; color: #d3e7d6; }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: .06em; }
+h2 { margin: 0 0 1.25rem; font-size: 1.3rem; }
+main { display: grid; gap: 1.25rem; grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr); align-items: start; padding-block: 1.5rem 3rem; }
+.card { padding: clamp(1rem, 3vw, 1.6rem); background: white; border: 1px solid var(--line); border-radius: 1rem; }
+.field { display: grid; gap: .45rem; margin-bottom: 1.1rem; min-width: 0; }
+label { font-weight: 650; }
+input, select, button { font: inherit; }
+input:not([type=range]), select {
+  width: 100%; min-width: 0; min-height: 2.8rem; padding: .45rem .65rem;
+  border: 1px solid #849b8d; border-radius: .5rem; background-color: #fafcf9; color: inherit;
+}
+select {
+  appearance: none; padding-right: 2rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--green) 50%), linear-gradient(135deg, var(--green) 50%, transparent 50%);
+  background-position: right 1.05rem center, right .75rem center;
+  background-size: .3rem .3rem; background-repeat: no-repeat;
+}
+input[type=range] { width: 100%; height: 2.75rem; margin: 0; accent-color: var(--green); }
+:focus-visible { outline: 3px solid #a15a13; outline-offset: 3px; }
+.hint { color: var(--muted); font-size: .875rem; line-height: 1.65; margin: .5rem 0 0; }
+.notice { color: #882f19; font-weight: 650; margin: 0 0 1rem; }
+summary { cursor: pointer; padding-block: .6rem; font-weight: 650; }
+details { border-top: 1px solid var(--line); padding-top: .35rem; }
+.settings { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .65rem; }
+.settings .field { margin-bottom: 0; }
+.stack { display: grid; gap: 1.25rem; min-width: 0; }
+.context { margin: -.75rem 0 1rem; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .65rem .25rem; text-align: left; border-bottom: 1px solid var(--line); }
+thead th { color: var(--muted); font-size: .875rem; }
+tbody th { font-weight: 550; overflow-wrap: anywhere; }
+td, th:last-child { text-align: right; white-space: nowrap; }
+.deadline { background: #e4f0da; border-color: #becfb1; }
+.deadline h2 { margin-bottom: .5rem; }
+.deadline time { display: block; font-size: clamp(1.35rem, 4.5vw, 2rem); font-weight: 750; }
+.deadline p:last-child { margin-bottom: 0; }
+@media (max-width: 44rem) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hero">
+    <h1>宴会の仕込み帳</h1>
+    <p>予約が入ったら、仕込み量と卸への発注締切を確認。</p>
+  </div>
+</header>
+<main>
+  <section class="card" aria-labelledby="booking">
+    <h2 id="booking">予約内容</h2>
+    <form id="reservation">
+      <div class="field">
+        <label for="party-date">宴会日</label>
+        <input id="party-date" type="date" min="1900-01-01" max="9999-12-31" required>
+      </div>
+      <div class="field">
+        <label for="course">コース</label>
+        <select id="course">
+          <option value="standard">定番コース</option>
+          <option value="hotpot">鍋コース</option>
+          <option value="seafood">海鮮コース</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="guests">人数（人）</label>
+        <input id="guests" type="number" inputmode="numeric" min="1" max="300" value="20" required>
+        <input id="guest-slider" aria-label="人数をスライダーで調整" type="range" min="1" max="300" value="20">
+      </div>
+      <details>
+        <summary>卸の締切設定</summary>
+        <div class="settings">
+          <div class="field">
+            <label for="lead">何日前</label>
+            <input id="lead" type="number" inputmode="numeric" min="0" max="90" value="2" required>
+          </div>
+          <div class="field">
+            <label for="cutoff">締切時刻</label>
+            <input id="cutoff" type="time" value="15:00" required>
+          </div>
+        </div>
+      </details>
+      <p class="hint">初期設定は宴会の2日前の15:00（日本時間）です。</p>
+    </form>
+  </section>
+  <div class="stack">
+    <section class="card deadline" aria-labelledby="deadline-heading">
+      <h2 id="deadline-heading">卸への発注締切</h2>
+      <div aria-live="polite">
+        <time id="deadline"></time>
+        <p id="deadline-status" class="hint"></p>
+      </div>
+      <p class="hint">暦日で計算します。卸の休業日や祝日の扱いは取引先にご確認ください。</p>
+    </section>
+    <section class="card" aria-labelledby="prep-heading">
+      <h2 id="prep-heading">食材別の仕込み目安</h2>
+      <p class="context" id="prep-context" aria-live="polite"></p>
+      <table id="prep-table" aria-labelledby="prep-heading">
+        <thead><tr><th scope="col">食材</th><th scope="col">1人分</th><th scope="col">合計</th></tr></thead>
+        <tbody id="ingredients"></tbody>
+      </table>
+      <p class="hint">サンプルの分量です。歩留まりや予備分はお店のレシピに合わせて調整してください。</p>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+
+const recipes = {
+  standard: [
+    ["鶏もも肉", 140, "g"], ["米（生）", 75, "g"], ["キャベツ", 60, "g"],
+    ["じゃがいも", 90, "g"], ["豆腐", 50, "g"], ["だし", 120, "mL"]
+  ],
+  hotpot: [
+    ["豚バラ肉", 120, "g"], ["白菜", 150, "g"], ["長ねぎ", 40, "g"],
+    ["しめじ", 35, "g"], ["豆腐", 70, "g"], ["うどん", 100, "g"], ["鍋つゆ", 250, "mL"]
+  ],
+  seafood: [
+    ["刺身用サーモン", 70, "g"], ["刺身用まぐろ", 60, "g"], ["むきえび", 50, "g"],
+    ["大根", 45, "g"], ["米（生）", 80, "g"], ["だし", 150, "mL"]
+  ]
+};
+
+const byId = (id) => document.getElementById(id);
+const form = byId("reservation");
+const partyDate = byId("party-date");
+const course = byId("course");
+const guests = byId("guests");
+const slider = byId("guest-slider");
+const lead = byId("lead");
+const cutoff = byId("cutoff");
+const deadline = byId("deadline");
+const status = byId("deadline-status");
+const context = byId("prep-context");
+const table = byId("prep-table");
+const ingredients = byId("ingredients");
+
+const dayFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "short"
+});
+const dateForInput = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+});
+const quantityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 3 });
+
+function quantity(amount, unit) {
+  const large = amount >= 1000;
+  const displayUnit = large ? { g: "kg", mL: "L" }[unit] : unit;
+  return quantityFormat.format(large ? amount / 1000 : amount) + " " + displayUnit;
+}
+
+function renderIngredients() {
+  const valid = guests.validity.valid;
+  table.hidden = !valid;
+  if (!valid) {
+    context.textContent = "人数を1〜300の整数で入力してください。";
+    ingredients.replaceChildren();
+    return;
+  }
+
+  const count = guests.valueAsNumber;
+  slider.value = guests.value;
+  context.textContent = course.selectedOptions[0].textContent + " ／ " + count + "人分";
+  const rows = recipes[course.value].map(([name, amount, unit]) => {
+    const row = document.createElement("tr");
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = name;
+    row.append(heading);
+    row.insertCell().textContent = quantity(amount, unit);
+    row.insertCell().textContent = quantity(amount * count, unit);
+    return row;
+  });
+  ingredients.replaceChildren(...rows);
+}
+
+function renderDeadline() {
+  if (![partyDate, lead, cutoff].every((field) => field.validity.valid)) {
+    deadline.removeAttribute("datetime");
+    deadline.textContent = "";
+    status.className = "notice";
+    status.textContent = "宴会日、0〜90の整数の日数、締切時刻を入力してください。";
+    return;
+  }
+
+  // Subtract calendar days in UTC so the result is independent of browser time zone and DST.
+  const day = new Date(partyDate.value + "T00:00:00Z");
+  day.setUTCDate(day.getUTCDate() - lead.valueAsNumber);
+  const iso = day.toISOString().slice(0, 10) + "T" + cutoff.value + ":00+09:00";
+  deadline.dateTime = iso;
+  deadline.textContent = dayFormat.format(day) + " " + cutoff.value;
+  const passed = Date.parse(iso) <= Date.now();
+  status.className = passed ? "notice" : "hint";
+  status.textContent = passed ? "締切を過ぎています（日本時間）" : "宴会の" + lead.value + "日前（日本時間）";
+}
+
+partyDate.value = dateForInput.format(Date.now() + 7 * 86400000);
+form.addEventListener("submit", (event) => event.preventDefault());
+form.addEventListener("input", (event) => {
+  if (event.target === slider) guests.value = slider.value;
+  if ([slider, guests, course].includes(event.target)) {
+    renderIngredients();
+  } else {
+    renderDeadline();
+  }
+});
+renderIngredients();
+renderDeadline();
+window.setInterval(renderDeadline, 30000);
+</script>
+</body>
+</html>
